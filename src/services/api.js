@@ -1,4 +1,5 @@
 const API_BASE_URL = 'http://localhost:5001/api/v1';
+export { apiClient, apiRequest, ApiError } from '../shared/api/client';
 
 
 export async function apiRequest(endpoint, options = {}) {
