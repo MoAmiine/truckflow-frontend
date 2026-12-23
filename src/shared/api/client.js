@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 export async function apiClient(endpoint, options = {}) {
-    const BASE_ORIGIN = import.meta.env.VITE_APP_URL || 'http://localhost:5001';
+    const BASE_ORIGIN = import.meta.env.VITE_API_URL || import.meta.env.VITE_APP_URL || 'http://localhost:5001';
     let url;
     if (endpoint.includes('/api/v1') || endpoint.includes('/api/v2')) {
         url = BASE_ORIGIN + endpoint

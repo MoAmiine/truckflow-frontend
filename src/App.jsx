@@ -1,5 +1,4 @@
 import './App.css';
-import { useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LoginForm from './components/LoginForm';
 import AdminLayout from './components/AdminLayout';
@@ -18,17 +17,38 @@ import TrajetList from './components/TrajetList';
 import TrajetForm from './components/TrajetForm';
 import TrajetDetail from './components/TrajetDetail';
 import DriverTrajet from './components/DriverTrajetDetail';
+import TruckTiresPage from './features/maintenance/TruckTiresPage';
+import MaintenancePage from './features/maintenance/MaintenancePage';
+import ReportsPage from './features/reports/ReportsPage';
+import AnalyticsDashboard from './features/analytics/AnalyticsDashboard';
 import { useAuth } from './context/AuthContext';
 
-
-
 function App() {
+  const { session, isSwitchingAccount, login } = useAuth();
 
-  const { session, login, logout } = useAuth();
+  if (isSwitchingAccount) {
+    return (
+      <div className="app-container">
+        <p className="loading-state">Initialisation de la session...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="app-container">
-      <h1 className="app-title">TruckFlow — Gestion de Flotte</h1>
+      <header className="brand-bar">
+        <div className="brand-logo-group">
+          <span className="brand-mark">TF</span>
+          <div>
+            <h1 className="app-title">TruckFlow</h1>
+            <p className="app-tagline">Gestion de Flotte & Exploitation</p>
+          </div>
+        </div>
+        <div className="brand-pill">
+          <span className="brand-dot" />
+          <span>Exploitation Live v2</span>
+        </div>
+      </header>
 
       <Routes>
         <Route
@@ -58,14 +78,17 @@ function App() {
         >
           <Route index element={<Navigate to="/admin/camions" replace />} />
           <Route path="camions" element={<TruckList session={session} />} />
+          <Route path="camions/:id/pneus" element={<TruckTiresPage />} />
           <Route path="utilisateurs" element={<UserList session={session} />} />
           <Route path="remorques" element={<RemorqueList session={session} />} />
           <Route path="remorques/nouveau" element={<RemorqueForm session={session} />} />
           <Route path="remorques/:id" element={<RemorqueDetail session={session} />} />
-          <Route path="trajets" element={<TrajetList session={session} />} />
+          <Route path="trajets" element={<TrajetList />} />
           <Route path="trajets/nouveau" element={<TrajetForm session={session} />} />
-          <Route path="trajets/:id" element={<TrajetDetail session={session} />} />
-
+          <Route path="trajets/:id" element={<TrajetDetail />} />
+          <Route path="maintenance" element={<MaintenancePage />} />
+          <Route path="rapports" element={<ReportsPage />} />
+          <Route path="analytics" element={<AnalyticsDashboard />} />
         </Route>
 
         <Route
@@ -79,8 +102,8 @@ function App() {
           }
         >
           <Route index element={<Navigate to="/chauffeur/trajets" replace />} />
-          <Route path="trajets" element={<DriverTrajets session={session} />} />
-          <Route path="trajets/:id" element={<DriverTrajet session={session} />} />
+          <Route path="trajets" element={<DriverTrajets />} />
+          <Route path="trajets/:id" element={<DriverTrajet />} />
         </Route>
 
         <Route path="/403" element={<Forbidden />} />

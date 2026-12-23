@@ -9,6 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest",
+    "test:integration": "vitest run",
+    "test": "vitest",
     "test:integration": "vitest run"
   },
   "dependencies": {

@@ -1,215 +1,198 @@
-import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
-import { apiRequest } from "../services/api";
+import { useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../context/AuthContext';
+import { queryKeys } from '../app/queryClient';
+import { tripDetailQueryOptions, startTrip, closeTrip } from '../features/trips/api';
+import MissionReportForm from '../features/trips/MissionReportForm';
+import MissionOrderButton from '../features/trips/MissionOrderButton';
 
-export default function DriverTrajet({ session }) {
-    const { id } = useParams();
-    const [trajet, setTrajet] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [actionLoading, setActionLoading] = useState(false);
-    const [actionError, setActionError] = useState(null);
-    const [kmDepart, setKmDepart] = useState('');
-    const [kmArrivee, setKmArrivee] = useState('');
-    const [volumeGasoil, setVolumeGasoil] = useState('');
-    const [coutGasoil, setCoutGasoil] = useState('');
+export default function DriverTrajetDetail() {
+  const { id } = useParams();
+  const { session, scope, sessionSeq, isSessionActive } = useAuth();
+  const queryClient = useQueryClient();
+  const [startError, setStartError] = useState(null);
+  const [closeError, setCloseError] = useState(null);
 
-    useEffect(() => {
-        const fetchTrajet = async () => {
-            try {
-                const result = await apiRequest(`/trajets/${id}`, { token: session?.accessToken })
-                setTrajet(result.data)
+  const {
+    data: trajet,
+    isLoading,
+    error,
+  } = useQuery(tripDetailQueryOptions({ scope, id, token: session?.accessToken }));
 
-            } catch (err) {
-                setError(err.message)
-            } finally {
-                setIsLoading(false)
-            }
-        }
-        fetchTrajet()
-    }, [id, session?.accessToken])
+  const invalidateTripScopes = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.tripDetail(scope, id) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.trips(scope) });
+    queryClient.invalidateQueries({ queryKey: ['private', scope, 'reports'] });
+  };
 
-    const handleDemarrer = async () => {
-        setActionLoading(true);
-        setActionError(null);
-        try {
-            const result = await apiRequest(`/trajets/${id}/demarrer`, { method: 'PATCH', token: session?.accessToken })
-            setTrajet(result.data);
-        } catch (err) {
-            setActionError(err.message);
-        } finally {
-            setActionLoading(false)
-        }
-    }
+  const startMutation = useMutation({
+    mutationFn: () => startTrip({ id, token: session?.accessToken }),
+    onMutate: () => {
+      setStartError(null);
+      return { capturedSeq: sessionSeq };
+    },
+    onSuccess: (_data, _vars, ctx) => {
+      if (!isSessionActive(ctx?.capturedSeq)) return;
+      invalidateTripScopes();
+    },
+    onError: (err, _vars, ctx) => {
+      if (!isSessionActive(ctx?.capturedSeq)) return;
+      setStartError(err.message);
+    },
+  });
 
-    const handleCloturer = async (e) => {
-        e.preventDefault();
-        setActionLoading(true)
-        setActionError(null)
-        try {
-            const result = await apiRequest(`/trajets/${id}/cloturer`, {
-                method: 'PATCH',
-                token: session?.accessToken,
-                body: JSON.stringify({
-                    kilometrageDepart: Number(kmDepart),
-                    kilometrageArrivee: Number(kmArrivee),
-                    volumeGasoil: Number(volumeGasoil)
-                })
-            })
-            setTrajet(result.data);
-        } catch (err) {
-            setActionError(err.message);
-        } finally {
-            setActionLoading(false);
-        }
-    }
+  const closeMutation = useMutation({
+    mutationFn: (payload) => closeTrip({ id, token: session?.accessToken, payload }),
+    onMutate: () => {
+      setCloseError(null);
+      return { capturedSeq: sessionSeq };
+    },
+    onSuccess: (_data, _vars, ctx) => {
+      if (!isSessionActive(ctx?.capturedSeq)) return;
+      invalidateTripScopes();
+    },
+    onError: (err, _vars, ctx) => {
+      if (!isSessionActive(ctx?.capturedSeq)) return;
+      setCloseError(err);
+    },
+  });
 
-    return (
-        <div style={{ maxWidth: '750px', margin: '20px auto', background: '#fff', padding: '24px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <div style={{ marginBottom: '16px' }}>
-                <Link
-                    to="/chauffeur/trajets"
-                    style={{ textDecoration: 'none', color: '#2563eb', fontWeight: 500, fontSize: '0.9rem' }}
-                >
-                    &larr; Retour a mes missions
-                </Link>
+  return (
+    <div className="panel-card">
+      <div className="breadcrumb-row">
+        <Link to="/chauffeur/trajets" className="back-link">
+          &larr; Retour a mes missions
+        </Link>
+      </div>
+
+      {isLoading && <p className="loading-state">Chargement des details de la mission...</p>}
+
+      {error && (
+        <p className="error-text" role="alert">
+          {error.message || 'Impossible de charger ce trajet.'}
+        </p>
+      )}
+
+      {!isLoading && !error && trajet && (
+        <div>
+          <div className="panel-header">
+            <div>
+              <h3>
+                {trajet.siteDepart || trajet.lieuDepart} &rarr;{' '}
+                {trajet.siteArrivee || trajet.destination}
+              </h3>
+              <p className="panel-subtitle">
+                Mission ID : <code>{trajet._id || id}</code>
+              </p>
             </div>
+            <span className={`status-badge ${trajet.statut}`}>{trajet.statut}</span>
+          </div>
 
-            {isLoading && <p>Chargement des details de la mission...</p>}
+          <div className="details-grid">
+            <div>
+              <span className="detail-label">Marchandise</span>
+              <p className="detail-value">{trajet.marchandise || 'Non specifiee'}</p>
+            </div>
+            <div>
+              <span className="detail-label">Depart prevu</span>
+              <p className="detail-value">
+                {trajet.dateDepartPrevue
+                  ? new Date(trajet.dateDepartPrevue).toLocaleString()
+                  : 'Non definie'}
+              </p>
+            </div>
+            <div>
+              <span className="detail-label">Camion</span>
+              <p className="detail-value">
+                {trajet.camionId?.immatriculation || 'Non assigne'}{' '}
+                {trajet.camionId?.marque ? `(${trajet.camionId.marque})` : ''}
+              </p>
+            </div>
+            <div>
+              <span className="detail-label">Remorque</span>
+              <p className="detail-value">
+                {trajet.remorqueId?.immatriculation || 'Non assignee'}{' '}
+                {trajet.remorqueId?.type ? `(${trajet.remorqueId.type})` : ''}
+              </p>
+            </div>
+          </div>
 
-            {error && <p className="error-text">{error}</p>}
+          <div className="section-block">
+            <MissionOrderButton tripId={trajet._id || id} />
+          </div>
 
-            {!isLoading && !error && trajet && (
-                <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
-                        <div>
-                            <h3 style={{ margin: 0, fontSize: '1.4rem' }}>
-                                {trajet.siteDepart || trajet.lieuDepart} &rarr; {trajet.siteArrivee || trajet.destination}
-                            </h3>
-                            <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
-                                Mission ID : <code>{trajet._id || id}</code>
-                            </p>
-                        </div>
-                        <span className={`status-badge ${trajet.statut}`}>
-                            {trajet.statut}
-                        </span>
-                    </div>
-
-                    <div style={{ margin: '20px 0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '0.95rem' }}>
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Marchandise :</p>
-                            <p><strong>{trajet.marchandise || 'Non specifiee'}</strong></p>
-                        </div>
-
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Depart prevu :</p>
-                            <p><strong>{trajet.dateDepartPrevue ? new Date(trajet.dateDepartPrevue).toLocaleString() : 'Non definie'}</strong></p>
-                        </div>
-
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Camion :</p>
-                            <p><strong>{trajet.camionId?.immatriculation || 'Non assigne'} {trajet.camionId?.marque ? `(${trajet.camionId.marque})` : ''}</strong></p>
-                        </div>
-
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Remorque :</p>
-                            <p><strong>{trajet.remorqueId?.immatriculation || 'Non assignee'} {trajet.remorqueId?.type ? `(${trajet.remorqueId.type})` : ''}</strong></p>
-                        </div>
-                    </div>
-
-                    <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '20px', marginTop: '20px' }}>
-                        <h4 style={{ margin: '0 0 12px', fontSize: '1.1rem', color: '#1e293b' }}>
-                            Actions de la Mission
-                        </h4>
-
-                        {actionError && <p className="error-text">{actionError}</p>}
-
-                        {trajet.statut === 'a_faire' && (
-                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                                <p style={{ margin: '0 0 12px', color: '#475569', fontSize: '0.95rem' }}>
-                                    Vous etes pret a partir ? Demarrez la mission pour notifier le systeme.
-                                </p>
-                                <button
-                                    onClick={handleDemarrer}
-                                    disabled={actionLoading}
-                                    className="btn-primary"
-                                    style={{ width: 'auto' }}
-                                >
-                                    {actionLoading ? 'Demarrage en cours...' : 'Demarrer la mission'}
-                                </button>
-                            </div>
-                        )}
-
-                        {trajet.statut === 'en_cours' && (
-                            <form onSubmit={handleCloturer} style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                                <p style={{ margin: '0 0 16px', color: '#475569', fontSize: '0.95rem', fontWeight: 600 }}>
-                                    Mission en cours — Saisie de cloture a l'arrivee :
-                                </p>
-
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                                    <div className="form-group">
-                                        <label>Kilometrage Depart (km) :</label>
-                                        <input
-                                            type="number"
-                                            value={kmDepart}
-                                            onChange={(e) => setKmDepart(e.target.value)}
-                                            required
-                                            min="0"
-                                        />
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label>Kilometrage Arrivee (km) :</label>
-                                        <input
-                                            type="number"
-                                            value={kmArrivee}
-                                            onChange={(e) => setKmArrivee(e.target.value)}
-                                            required
-                                            min="0"
-                                        />
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label>Volume Gasoil consomme (L) :</label>
-                                        <input
-                                            type="number"
-                                            step="0.1"
-                                            value={volumeGasoil}
-                                            onChange={(e) => setVolumeGasoil(e.target.value)}
-                                            required
-                                            min="0"
-                                        />
-                                    </div>
-                                </div>
-
-                                <div style={{ marginTop: '16px' }}>
-                                    <button
-                                        type="submit"
-                                        disabled={actionLoading}
-                                        className="btn-primary"
-                                        style={{ width: 'auto', background: '#16a34a' }}
-                                    >
-                                        {actionLoading ? 'Cloture en cours...' : 'Valider et Cloturer la Mission'}
-                                    </button>
-                                </div>
-                            </form>
-                        )}
-
-                        {trajet.statut === 'termine' && (
-                            <div style={{ background: '#f0fdf4', padding: '16px', borderRadius: '6px', border: '1px solid #bbf7d0', color: '#166534' }}>
-                                <p style={{ margin: 0, fontWeight: 600, fontSize: '1rem' }}>
-                                    Cette mission a ete cloturee avec succes.
-                                </p>
-                                <div style={{ marginTop: '10px', fontSize: '0.9rem', display: 'flex', gap: '20px' }}>
-                                    <span>Km Depart : <strong>{trajet.kilometrageDepart || '-'}</strong></span>
-                                    <span>Km Arrivee : <strong>{trajet.kilometrageArrivee || '-'}</strong></span>
-                                    <span>Gasoil : <strong>{trajet.volumeGasoil ? `${trajet.volumeGasoil} L` : '-'}</strong></span>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
+          <div className="section-block">
+            {trajet.statut === 'a_faire' && (
+              <div className="sub-card">
+                <h4>Demarrage de la mission</h4>
+                <p className="meta-line">
+                  Confirmez votre depart pour passer la mission en cours.
+                </p>
+                {startError && (
+                  <p className="error-text" role="alert">
+                    {startError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => startMutation.mutate()}
+                  disabled={startMutation.isPending}
+                  className="btn-primary"
+                  style={{ width: 'auto' }}
+                >
+                  {startMutation.isPending ? 'Demarrage en cours...' : 'Demarrer la mission'}
+                </button>
+              </div>
             )}
+
+            {trajet.statut === 'en_cours' && (
+              <MissionReportForm
+                key={trajet._id || id}
+                initialTrip={trajet}
+                onSubmitReport={(payload) => closeMutation.mutateAsync(payload)}
+                isPending={closeMutation.isPending}
+                serverError={closeError}
+              />
+            )}
+
+            {trajet.statut === 'termine' && (
+              <div className="success-banner">
+                <h4>Mission cloturee et confirmee</h4>
+                <div className="kpi-inline-row">
+                  <span>
+                    Km Depart : <strong>{trajet.kilometrageDepart ?? '-'} km</strong>
+                  </span>
+                  <span>
+                    Km Arrivee : <strong>{trajet.kilometrageArrivee ?? '-'} km</strong>
+                  </span>
+                  <span>
+                    Gasoil :{' '}
+                    <strong>
+                      {trajet.volumeGasoil !== null && trajet.volumeGasoil !== undefined
+                        ? `${trajet.volumeGasoil} L`
+                        : '-'}
+                    </strong>
+                  </span>
+                  <span>
+                    Distance :{' '}
+                    <strong>
+                      {trajet.kilometrageArrivee != null && trajet.kilometrageDepart != null
+                        ? `${trajet.kilometrageArrivee - trajet.kilometrageDepart} km`
+                        : '-'}
+                    </strong>
+                  </span>
+                </div>
+                {trajet.remarques && (
+                  <p className="meta-line" style={{ marginTop: '8px' }}>
+                    Remarques : {trajet.remarques}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-    );
+      )}
+    </div>
+  );
 }

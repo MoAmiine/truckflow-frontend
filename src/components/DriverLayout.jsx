@@ -7,14 +7,29 @@ export default function DriverLayout() {
     <div className="driver-layout-container">
       <header className="app-header">
         <div className="user-session-info">
-          <span>Connecté : <strong>{session?.prenom} {session?.nom}</strong></span>
-          <span className={`badge-role ${session?.role}`}>{session?.role}</span>
+          <div className="avatar-pill driver">
+            {(session?.prenom?.[0] || 'C').toUpperCase()}
+          </div>
+          <div>
+            <div className="session-name">
+              <strong>
+                {session?.prenom} {session?.nom}
+              </strong>
+              <span className={`badge-role ${session?.role}`}>{session?.role}</span>
+            </div>
+            <span className="session-email">{session?.email}</span>
+          </div>
         </div>
-        <button className="btn-logout" onClick={logout}>Se déconnecter</button>
+        <button className="btn-logout" onClick={logout}>
+          Se deconnecter
+        </button>
       </header>
 
-      <nav className="driver-nav" style={{ display: 'flex', gap: '10px', background: '#fff', padding: '12px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
-        <NavLink to="/chauffeur/trajets" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+      <nav className="driver-nav" aria-label="Navigation chauffeur">
+        <NavLink
+          to="/chauffeur/trajets"
+          className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+        >
           Mes Trajets
         </NavLink>
       </nav>

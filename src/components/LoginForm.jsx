@@ -27,7 +27,7 @@ function LoginForm({ onlogin }) {
 
       const userData = result.data;
       if (onlogin) {
-        onlogin(result);
+        await onlogin(result);
       }
 
       const requestedPath = location.state?.from?.pathname;

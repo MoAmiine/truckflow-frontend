@@ -1,10 +1,15 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import { queryKeys } from "../app/queryClient";
 
 
 export default function TrajetForm({ session }) {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const { scope } = useAuth();
 
     const [chauffeurs, setChauffeurs] = useState([]);
     const [camions, setCamions] = useState([]);
@@ -61,6 +66,9 @@ export default function TrajetForm({ session }) {
                     remorqueId
                 })
             });
+            if (scope) {
+                queryClient.invalidateQueries({ queryKey: queryKeys.trips(scope) });
+            }
             navigate('/admin/trajets');
         } catch (err) {
             setError(err.message);

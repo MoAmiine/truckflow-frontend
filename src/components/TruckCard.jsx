@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 function TruckCard({ truck, onEdit, onArchive }) {
   return (
     <div className="truck-card">
@@ -11,7 +13,13 @@ function TruckCard({ truck, onEdit, onArchive }) {
         <p><strong>Kilométrage :</strong> {truck.kilometrageActuel || 0} km</p>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+      <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
+        <Link
+          to={`/admin/camions/${truck._id || truck.id}/pneus`}
+          className="btn-outline-link"
+        >
+          Pneus
+        </Link>
         <button 
           onClick={() => onEdit(truck)}
           style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '5px 12px', fontSize: '0.85rem' }}

@@ -1,123 +1,122 @@
-import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
-import { apiRequest } from "../services/api";
+import { useParams, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '../context/AuthContext';
+import { tripDetailQueryOptions } from '../features/trips/api';
+import MissionOrderButton from '../features/trips/MissionOrderButton';
 
-export default function TrajetDetail({ session }) {
-    const { id } = useParams()
-    const [trajet, setTrajet] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState(null);
+export default function TrajetDetail() {
+  const { id } = useParams();
+  const { session, scope } = useAuth();
 
-    useEffect(() => {
-        const fetchDetail = async () => {
-            setIsLoading(true);
-            setError(null);
-            try {
-                const result = await apiRequest(`/trajets/${id}`, {
-                    token: session?.accessToken
-                });
-                setTrajet(result.data);
-            } catch (err) {
-                setError(err.message || 'Trajet introuvable');
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchDetail();
-    }, [id, session?.accessToken]);
+  const {
+    data: trajet,
+    isLoading,
+    error,
+  } = useQuery(tripDetailQueryOptions({ scope, id, token: session?.accessToken }));
 
-    return (
-        <div style={{ maxWidth: '750px', margin: '20px auto', background: '#fff', padding: '24px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <div style={{ marginBottom: '16px' }}>
-                <Link
-                    to="/admin/trajets"
-                    style={{ textDecoration: 'none', color: '#2563eb', fontWeight: 500, fontSize: '0.9rem' }}
-                >
-                    &larr; Retour à la liste des trajets
-                </Link>
+  return (
+    <div className="panel-card">
+      <div className="breadcrumb-row">
+        <Link to="/admin/trajets" className="back-link">
+          &larr; Retour a la liste des trajets
+        </Link>
+      </div>
+
+      {isLoading && <p className="loading-state">Chargement des details du trajet...</p>}
+
+      {error && (
+        <p className="error-text" role="alert">
+          {error.message || 'Trajet introuvable'}
+        </p>
+      )}
+
+      {!isLoading && !error && trajet && (
+        <div>
+          <div className="panel-header">
+            <div>
+              <h3>
+                {trajet.siteDepart} &rarr; {trajet.siteArrivee}
+              </h3>
+              <p className="panel-subtitle">
+                Mission ID : <code>{trajet._id || id}</code>
+              </p>
             </div>
+            <span className={`status-badge ${trajet.statut || 'a_faire'}`}>
+              {trajet.statut || 'a_faire'}
+            </span>
+          </div>
 
-            {isLoading && <p>Chargement des détails du trajet...</p>}
+          <div className="details-grid">
+            <div>
+              <span className="detail-label">Marchandise</span>
+              <p className="detail-value">{trajet.marchandise || 'Non specifiee'}</p>
+            </div>
+            <div>
+              <span className="detail-label">Depart prevu</span>
+              <p className="detail-value">
+                {trajet.dateDepartPrevue
+                  ? new Date(trajet.dateDepartPrevue).toLocaleString()
+                  : 'Non definie'}
+              </p>
+            </div>
+            <div>
+              <span className="detail-label">Arrivee prevue</span>
+              <p className="detail-value">
+                {trajet.dateArriveePrevue
+                  ? new Date(trajet.dateArriveePrevue).toLocaleString()
+                  : 'Non definie'}
+              </p>
+            </div>
+            <div>
+              <span className="detail-label">Releve chauffeur</span>
+              <p className="detail-value">
+                {trajet.statut === 'termine'
+                  ? `${trajet.kilometrageDepart} km -> ${trajet.kilometrageArrivee} km (${trajet.volumeGasoil} L)`
+                  : 'En attente de cloture'}
+              </p>
+            </div>
+          </div>
 
-            {error && <p className="error-text">{error}</p>}
+          <div className="section-block">
+            <MissionOrderButton tripId={trajet._id || id} />
+          </div>
 
-            {!isLoading && !error && trajet && (
-                <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
-                        <div>
-                            <h3 style={{ margin: 0, fontSize: '1.4rem' }}>
-                                {trajet.siteDepart} &rarr; {trajet.siteArrivee}
-                            </h3>
-                            <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
-                                Mission ID : <code>{trajet._id || id}</code>
-                            </p>
-                        </div>
-                        <span className={`status-badge ${trajet.statut || 'en_attente'}`}>
-                            {trajet.statut || 'en attente'}
-                        </span>
-                    </div>
-
-                    <div style={{ margin: '20px 0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '0.95rem' }}>
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Marchandise :</p>
-                            <p><strong>{trajet.marchandise || 'Non spécifiée'}</strong></p>
-                        </div>
-
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Départ prévu :</p>
-                            <p><strong>{trajet.dateDepartPrevue ? new Date(trajet.dateDepartPrevue).toLocaleString() : 'Non définie'}</strong></p>
-                        </div>
-
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Arrivée prévue :</p>
-                            <p><strong>{trajet.dateArriveePrevue ? new Date(trajet.dateArriveePrevue).toLocaleString() : 'Non définie'}</strong></p>
-                        </div>
-
-                        <div>
-                            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2px' }}>Départ effectif :</p>
-                            <p><strong>{trajet.dateDepartEffective ? new Date(trajet.dateDepartEffective).toLocaleString() : 'Pas encore démarré'}</strong></p>
-                        </div>
-                    </div>
-
-                    <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '16px', marginTop: '16px' }}>
-                        <h4 style={{ margin: '0 0 12px', fontSize: '1.05rem', color: '#1e293b' }}>
-                            Ressources Assignées
-                        </h4>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-                            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Chauffeur</span>
-                                <p style={{ margin: '6px 0 2px', fontWeight: 600 }}>
-                                    {trajet.chauffeurId ? `${trajet.chauffeurId.prenom} ${trajet.chauffeurId.nom}` : 'Non assigné'}
-                                </p>
-                                <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>
-                                    {trajet.chauffeurId?.email || '-'}
-                                </p>
-                            </div>
-
-                            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Camion</span>
-                                <p style={{ margin: '6px 0 2px', fontWeight: 600 }}>
-                                    {trajet.camionId ? trajet.camionId.immatriculation : 'Non assigné'}
-                                </p>
-                                <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>
-                                    {trajet.camionId ? `${trajet.camionId.marque} ${trajet.camionId.modele || ''}` : '-'}
-                                </p>
-                            </div>
-
-                            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Remorque</span>
-                                <p style={{ margin: '6px 0 2px', fontWeight: 600 }}>
-                                    {trajet.remorqueId ? trajet.remorqueId.immatriculation : 'Non assignée'}
-                                </p>
-                                <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>
-                                    {trajet.remorqueId ? `Type : ${trajet.remorqueId.type}` : '-'}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+          <div className="section-block">
+            <h4>Ressources Assignees</h4>
+            <div className="resources-grid-3">
+              <div className="sub-card">
+                <span className="detail-label">Chauffeur</span>
+                <p className="detail-value">
+                  {trajet.chauffeurId
+                    ? `${trajet.chauffeurId.prenom} ${trajet.chauffeurId.nom}`
+                    : 'Non assigne'}
+                </p>
+                <p className="panel-subtitle">{trajet.chauffeurId?.email || '-'}</p>
+              </div>
+              <div className="sub-card">
+                <span className="detail-label">Camion</span>
+                <p className="detail-value">
+                  {trajet.camionId ? trajet.camionId.immatriculation : 'Non assigne'}
+                </p>
+                <p className="panel-subtitle">
+                  {trajet.camionId
+                    ? `${trajet.camionId.marque} ${trajet.camionId.modele || ''}`
+                    : '-'}
+                </p>
+              </div>
+              <div className="sub-card">
+                <span className="detail-label">Remorque</span>
+                <p className="detail-value">
+                  {trajet.remorqueId ? trajet.remorqueId.immatriculation : 'Non assignee'}
+                </p>
+                <p className="panel-subtitle">
+                  {trajet.remorqueId ? `Type : ${trajet.remorqueId.type}` : '-'}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
-    );
+      )}
+    </div>
+  );
 }
